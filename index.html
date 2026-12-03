@@ -80,7 +80,6 @@
             transform: translateY(20px);
         }
         
-        /* Staggered animation delays so cards load one after another */
         .card:nth-child(1) { animation-delay: 0.1s; }
         .card:nth-child(2) { animation-delay: 0.2s; }
         .card:nth-child(3) { animation-delay: 0.3s; }
@@ -147,6 +146,37 @@
             display: none;
             border-left: 4px solid var(--primary);
             line-height: 1.6;
+        }
+
+        /* Utility Tools Grid */
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 18px;
+            margin-top: 15px;
+        }
+        .tool-box {
+            background: rgba(255, 255, 255, 0.85);
+            padding: 18px;
+            border-radius: 14px;
+            border: 1px solid #e2e8f0;
+        }
+        .tool-box h3 {
+            margin: 0 0 8px 0;
+            font-size: 1.05rem;
+            color: var(--text-main);
+        }
+        .inline-inputs {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .inline-inputs input {
+            width: 100%;
+            margin-bottom: 0;
+            padding: 9px 12px;
+            font-size: 0.95rem;
         }
 
         /* --- Premium AI Chat Interface --- */
@@ -240,7 +270,7 @@
         <div class="card">
             <h2>🎯 Smart Eligibility Check</h2>
             <p style="font-size: 0.9rem; color: var(--text-muted);">Discover mandatory and recommended documents tailored for you.</p>
-            <input type="number" id="ageInput" placeholder="Enter your age (e.g., 18)">
+            <input type="number" id="ageInput" min="1" max="120" placeholder="Enter your age (1 - 120)">
             <button onclick="getRecommendations()">Check Eligibility</button>
             <div id="recResult" class="result-box"></div>
         </div>
@@ -287,11 +317,43 @@
 
         <div class="card" style="grid-column: 1 / -1;">
             <h2>🛠️ Quick Utility Tools</h2>
-            <p style="font-size: 0.9rem; color: var(--text-muted);">Select a PDF to compress its images, or select multiple images to merge into one PDF.</p>
-            <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
-                <input type="file" id="fileInput" multiple style="margin-bottom: 0; width: auto; max-width: 250px; background: transparent; border: none; padding: 0;">
-                <button onclick="runTool('compress')" style="background: #0ea5e9;">Compress PDF</button>
-                <button onclick="runTool('pdf')" style="background: #8b5cf6;">Images to PDF</button>
+            <p style="font-size: 0.9rem; color: var(--text-muted);">Choose your file(s) below, then pick the tool you want to run.</p>
+            
+            <input type="file" id="fileInput" multiple style="margin-bottom: 10px; background: white; padding: 10px; border: 1px dashed #94a3b8;">
+
+            <div class="tools-grid">
+                <!-- Tool 1: Target KB Compressor -->
+                <div class="tool-box">
+                    <h3>📉 Compress to Target Size</h3>
+                    <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0;">Works on PDF or Image (e.g., 23KB, 50KB, 122KB)</p>
+                    <div class="inline-inputs">
+                        <input type="number" id="targetKbInput" value="50" min="5" max="10000" placeholder="Target KB (e.g. 23)">
+                        <span style="font-weight: 600; color: var(--text-muted);">KB</span>
+                    </div>
+                    <button onclick="runTool('compress')" style="background: #0ea5e9; width: 100%;">Compress to Size</button>
+                </div>
+
+                <!-- Tool 2: Crop / Resize -->
+                <div class="tool-box">
+                    <h3>✂️ Crop & Resize Image</h3>
+                    <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0;">Exact pixel dimensions (e.g., 100 × 300 px)</p>
+                    <div class="inline-inputs">
+                        <input type="number" id="cropWidthInput" value="200" min="10" max="5000" placeholder="Width (px)">
+                        <span style="font-weight: 700; color: var(--text-muted);">×</span>
+                        <input type="number" id="cropHeightInput" value="230" min="10" max="5000" placeholder="Height (px)">
+                    </div>
+                    <button onclick="runTool('crop')" style="background: #10b981; width: 100%;">Crop & Resize</button>
+                </div>
+
+                <!-- Tool 3: Multiple Images to PDF -->
+                <div class="tool-box">
+                    <h3>📄 Images to Single PDF</h3>
+                    <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0;">Select multiple images above to merge into one PDF.</p>
+                    <div style="height: 42px; margin-bottom: 12px; display: flex; align-items: center; font-size: 0.85rem; color: var(--text-muted);">
+                        Supports JPG, PNG, WEBP
+                    </div>
+                    <button onclick="runTool('pdf')" style="background: #8b5cf6; width: 100%;">Merge Images to PDF</button>
+                </div>
             </div>
         </div>
     </div>
@@ -300,24 +362,28 @@
 <script>
     const API_BASE = "https://docadviser.onrender.com";
 
-    // --- 1. Recommendation Logic ---
+    // --- 1. Recommendation Logic (Restricted to 1 - 120) ---
     function getRecommendations() {
-        const age = parseInt(document.getElementById('ageInput').value);
+        const rawVal = document.getElementById('ageInput').value.trim();
+        const age = Number(rawVal);
         const resultBox = document.getElementById('recResult');
-        if (isNaN(age)) {
-            resultBox.innerHTML = "Please enter a valid age.";
-        } else {
-            let docs = ["Aadhaar Card", "Birth Certificate", "Ration Card (Family)"];
-            if (age >= 18) {
-                docs.push("Voter ID", "PAN Card", "Driving License (Permanent)", "Passport");
-            } else if (age >= 16) {
-                docs.push("Driving License (Gearless limit 50cc)", "Income Certificate (For Student Scholarships)");
-            } else if (age < 18) {
-                docs.push("Minor PAN Card", "School ID / Bonafide Certificate");
-            }
-            resultBox.innerHTML = "<strong>Mandatory & Recommended:</strong><ul style='margin-top:5px; padding-left:20px;'>" + 
-                                  docs.map(d => `<li style="margin-bottom: 5px;">${d}</li>`).join('') + "</ul>";
+
+        if (!rawVal || isNaN(age) || age <= 0 || age > 120 || !Number.isInteger(age)) {
+            resultBox.innerHTML = "<span style='color: #ef4444; font-weight: 600;'>Invalid age! Please enter a valid age between 1 and 120.</span>";
+            resultBox.style.display = "block";
+            return;
         }
+
+        let docs = ["Aadhaar Card", "Birth Certificate", "Ration Card (Family)"];
+        if (age >= 18) {
+            docs.push("Voter ID", "PAN Card", "Driving License (Permanent)", "Passport");
+        } else if (age >= 16) {
+            docs.push("Driving License (Gearless limit 50cc)", "Income Certificate (For Student Scholarships)");
+        } else {
+            docs.push("Minor PAN Card", "School ID / Bonafide Certificate");
+        }
+        resultBox.innerHTML = "<strong>Mandatory & Recommended:</strong><ul style='margin-top:5px; padding-left:20px;'>" + 
+                              docs.map(d => `<li style="margin-bottom: 5px;">${d}</li>`).join('') + "</ul>";
         resultBox.style.display = "block";
     }
 
@@ -412,21 +478,39 @@
         const files = fileInput.files;
 
         if (!files || files.length === 0) {
-            alert("Please select at least one file to process!");
+            alert("Please select at least one file first!");
             return;
         }
 
         const formData = new FormData();
         let endpoint = "";
-        let defaultFilename = "output.pdf";
+        let defaultFilename = "output";
 
         if (action === 'compress') {
-            endpoint = `${API_BASE}/api/compress-pdf`;
-            formData.append("pdf_file", files[0]);
-            formData.append("quality", 50);
-            formData.append("max_width", 1200);
-            defaultFilename = `compressed_${files[0].name}`;
+            const targetKb = parseInt(document.getElementById('targetKbInput').value);
+            if (isNaN(targetKb) || targetKb < 5) {
+                alert("Please enter a valid target size in KB (minimum 5 KB).");
+                return;
+            }
+            endpoint = `${API_BASE}/api/compress-target`;
+            formData.append("file", files[0]);
+            formData.append("target_kb", targetKb);
+            const isPdf = files[0].name.toLowerCase().endsWith('.pdf');
+            defaultFilename = isPdf ? `compressed_${targetKb}kb_${files[0].name}` : `compressed_${targetKb}kb.jpg`;
         } 
+        else if (action === 'crop') {
+            const width = parseInt(document.getElementById('cropWidthInput').value);
+            const height = parseInt(document.getElementById('cropHeightInput').value);
+            if (isNaN(width) || isNaN(height) || width < 10 || height < 10) {
+                alert("Please enter valid width and height in pixels (minimum 10 px).");
+                return;
+            }
+            endpoint = `${API_BASE}/api/crop-resize`;
+            formData.append("image_file", files[0]);
+            formData.append("width", width);
+            formData.append("height", height);
+            defaultFilename = `cropped_${width}x${height}.jpg`;
+        }
         else if (action === 'pdf') {
             endpoint = `${API_BASE}/api/images-to-pdf`;
             for (let i = 0; i < files.length; i++) {
