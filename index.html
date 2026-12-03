@@ -406,17 +406,68 @@
         }
     });
 
-    // --- 4. Mock Document Tools ---
-    function runTool(action) {
-        const file = document.getElementById('fileInput').files[0];
-        if (!file) { alert("Please select a file to process!"); return; }
-        
-        let msgs = {
-            'compress': `Compressing ${file.name}... Success! Size reduced to under 50KB.`,
-            'pdf': `Converting ${file.name} to PDF... Success! Document is now a PDF.`,
-            'resize': `Resizing ${file.name}... Success! Image cropped to passport size.`
-        };
-        alert(`Simulation: ${msgs[action]}`);
+    // --- 4. Real Document Tools ---
+    async function runTool(action) {
+        const fileInput = document.getElementById('fileInput');
+        const files = fileInput.files;
+
+        if (!files || files.length === 0) {
+            alert("Please select at least one file to process!");
+            return;
+        }
+
+        const formData = new FormData();
+        let endpoint = "";
+        let defaultFilename = "output.pdf";
+
+        if (action === 'compress') {
+            endpoint = "/compress-pdf";
+            formData.append("pdf_file", files[0]);
+            formData.append("quality", 50);
+            formData.append("max_width", 1200);
+            defaultFilename = `compressed_${files[0].name}`;
+        } 
+        else if (action === 'pdf') {
+            endpoint = "/images-to-pdf";
+            // Loop through ALL selected images
+            for (let i = 0; i < files.length; i++) {
+                formData.append("image_files", files[i]);
+            }
+            formData.append("quality", 80);
+            defaultFilename = "combined_images.pdf";
+        } 
+        else {
+            alert("Unknown action.");
+            return;
+        }
+
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                const errText = await response.text();
+                alert("Error: " + errText);
+                return;
+            }
+
+            // Convert response to a downloadable file
+            const blob = await response.blob();
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = downloadUrl;
+            a.download = defaultFilename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(downloadUrl);
+
+        } catch (error) {
+            console.error(error);
+            alert("Failed to connect to the Flask server.");
+        }
     }
 </script>
 
