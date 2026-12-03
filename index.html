@@ -378,7 +378,7 @@
         chatBox.scrollTop = chatBox.scrollHeight;
 
         try {
-            const response = await fetch('https://docadviser.onrender.com/api/chat', {
+            const response = await fetch('https://docadviser.onrender.com', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message: msg })
